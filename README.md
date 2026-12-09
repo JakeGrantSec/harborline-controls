@@ -95,8 +95,8 @@ These are recorded in `controls/controls.yaml` and in earlier pull requests.
   approved administrator, aren't covered by the credential report.
 - **C-02:** the loan records table is covered by the control statement but not by its test procedure.
 - **C-06:** the evaluator decides the tester role is read-only by matching action names, not by AWS's own
-  access-level reference. Three non-read actions are allowed as approved exceptions, listed with reasons in
-  `controls/approved-lists.yaml`.
+  access-level reference. The tester role's policy (`bootstrap/harborline-tester-policy.json`) allows only the
+  exact actions the collector calls, and no non-read actions are approved as exceptions.
 - **C-07:** the repository's first commit predates the branch rules. The deployer and tester roles and the
   Terraform state bucket were created by hand as a bootstrap exception.
 - **Framework references** in the control library have not yet been checked against the published standards.

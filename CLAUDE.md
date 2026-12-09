@@ -12,6 +12,7 @@ This is the Harborline controls project for a fictional company; all data is syn
 - Do not read or change anything outside this repository folder.
 - Do not run `terraform apply` or any AWS command that changes resources.
 - Ask before installing anything.
+- Any change to how the evaluator decides a result must be stated plainly in the pull request description.
 
 ## Control library
 

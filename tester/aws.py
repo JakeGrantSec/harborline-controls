@@ -77,6 +77,59 @@ ALLOWED_OPERATIONS = frozenset({
     ("accessanalyzer", "ListFindingsV2"),
 })
 
+# The IAM action that authorizes each operation in ALLOWED_OPERATIONS, matched
+# against bootstrap/harborline-tester-policy.json by tester/tests/test_tester_policy.py.
+# IAM action names differ from API operation names for S3 and API Gateway.
+# None means the collector needs no IAM permission for the operation.
+IAM_ACTIONS = {
+    ("sts", "GetCallerIdentity"): "sts:GetCallerIdentity",
+    ("s3", "ListBuckets"): "s3:ListAllMyBuckets",
+    ("s3", "GetBucketTagging"): "s3:GetBucketTagging",
+    ("s3", "GetBucketEncryption"): "s3:GetEncryptionConfiguration",
+    ("s3", "GetBucketPolicy"): "s3:GetBucketPolicy",
+    ("s3", "GetPublicAccessBlock"): "s3:GetBucketPublicAccessBlock",
+    ("s3", "GetBucketLifecycleConfiguration"): "s3:GetLifecycleConfiguration",
+    # botocore's own region lookup. It reads the region from the response
+    # headers, which S3 returns on a 403 as well, so s3:ListBucket (which would
+    # also allow listing object keys) is not granted.
+    ("s3", "HeadBucket"): None,
+    ("s3control", "GetPublicAccessBlock"): "s3:GetAccountPublicAccessBlock",
+    ("dynamodb", "ListTables"): "dynamodb:ListTables",
+    ("dynamodb", "DescribeTable"): "dynamodb:DescribeTable",
+    ("dynamodb", "ListTagsOfResource"): "dynamodb:ListTagsOfResource",
+    ("kms", "DescribeKey"): "kms:DescribeKey",
+    ("kms", "GetKeyRotationStatus"): "kms:GetKeyRotationStatus",
+    # API Gateway REST API management actions are named after the HTTP method.
+    ("apigateway", "GetRestApis"): "apigateway:GET",
+    ("apigateway", "GetRestApi"): "apigateway:GET",
+    ("apigateway", "GetStages"): "apigateway:GET",
+    ("apigateway", "GetResources"): "apigateway:GET",
+    ("apigateway", "GetMethod"): "apigateway:GET",
+    ("apigateway", "GetDomainNames"): "apigateway:GET",
+    ("cloudtrail", "DescribeTrails"): "cloudtrail:DescribeTrails",
+    ("cloudtrail", "GetTrailStatus"): "cloudtrail:GetTrailStatus",
+    ("cloudtrail", "GetEventSelectors"): "cloudtrail:GetEventSelectors",
+    ("secretsmanager", "ListSecrets"): "secretsmanager:ListSecrets",
+    ("secretsmanager", "ListSecretVersionIds"): "secretsmanager:ListSecretVersionIds",
+    ("lambda", "ListFunctions"): "lambda:ListFunctions",
+    ("lambda", "ListTags"): "lambda:ListTags",
+    ("iam", "GenerateCredentialReport"): "iam:GenerateCredentialReport",
+    ("iam", "GetCredentialReport"): "iam:GetCredentialReport",
+    ("iam", "GetAccountSummary"): "iam:GetAccountSummary",
+    ("iam", "ListPolicies"): "iam:ListPolicies",
+    ("iam", "GetAccountAuthorizationDetails"): "iam:GetAccountAuthorizationDetails",
+    ("iam", "GetPolicy"): "iam:GetPolicy",
+    ("iam", "GetPolicyVersion"): "iam:GetPolicyVersion",
+    ("iam", "ListEntitiesForPolicy"): "iam:ListEntitiesForPolicy",
+    ("iam", "GetRole"): "iam:GetRole",
+    ("iam", "ListAttachedRolePolicies"): "iam:ListAttachedRolePolicies",
+    ("iam", "ListRolePolicies"): "iam:ListRolePolicies",
+    ("iam", "GetRolePolicy"): "iam:GetRolePolicy",
+    ("accessanalyzer", "ListAnalyzers"): "access-analyzer:ListAnalyzers",
+    ("accessanalyzer", "ListArchiveRules"): "access-analyzer:ListArchiveRules",
+    ("accessanalyzer", "ListFindingsV2"): "access-analyzer:ListFindingsV2",
+}
+
 # Never allowed, whatever is added above. Checked by the unit tests too.
 FORBIDDEN_OPERATIONS = frozenset({
     ("secretsmanager", "GetSecretValue"),

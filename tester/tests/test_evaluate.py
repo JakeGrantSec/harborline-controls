@@ -301,10 +301,33 @@ class AuthorizationTest(EvaluatorTestCase):
     def add_tester_actions(self, *actions):
         self.sample.tester_policy["Statement"].append({"Effect": "Allow", "Action": list(actions), "Resource": "*"})
 
+    # approved_tester_non_read_actions is empty in the real library, so these
+    # tests add example entries to the library the evaluator loads.
+    EXAMPLE_EXCEPTIONS = [
+        {"action": "kms:Get*", "reason": "Example reason one.", "approved_by": "example-owner",
+         "approved_on": "2026-01-01"},
+        {"action": "example:StartExampleReport", "reason": "Example reason two.", "approved_by": "example-owner",
+         "approved_on": "2026-01-01"},
+    ]
+
+    def evaluate_with_exceptions(self, entries):
+        real = evaluate.load_library
+
+        def with_entries(root):
+            library = real(root)
+            library.approved_lists["approved_tester_non_read_actions"] = [dict(e) for e in entries]
+            return library
+
+        with mock.patch.object(evaluate, "load_library", with_entries):
+            return self.evaluate()
+
+    def test_real_library_approves_no_non_read_actions(self):
+        self.assertEqual(self.sample.library.approved_lists["approved_tester_non_read_actions"], [])
+
     def test_approved_non_read_actions_pass_and_are_reported_with_reasons(self):
-        approved = self.sample.library.approved_lists["approved_tester_non_read_actions"]
+        approved = self.EXAMPLE_EXCEPTIONS
         self.add_tester_actions(*(e["action"] for e in approved))
-        self.evaluate()
+        self.evaluate_with_exceptions(approved)
         check = self.assertResult("C-06.6", "pass")
         self.assertEqual([e["action"] for e in check["approved_exceptions"]], [e["action"] for e in approved])
         for entry in check["approved_exceptions"]:
@@ -315,15 +338,20 @@ class AuthorizationTest(EvaluatorTestCase):
             self.assertIn(entry["reason"], markdown)
 
     def test_approved_exceptions_appear_in_the_report_even_when_unused(self):
-        self.evaluate()
+        self.evaluate_with_exceptions(self.EXAMPLE_EXCEPTIONS)
         check = self.assertResult("C-06.6", "pass")
-        self.assertEqual(len(check["approved_exceptions"]), 3)
+        self.assertEqual(len(check["approved_exceptions"]), 2)
         self.assertTrue(all(e["used_by"] == [] for e in check["approved_exceptions"]))
         self.assertIn("Approved exceptions", (self.run_dir / "results.md").read_text())
 
+    def test_non_read_action_fails_with_no_approved_exceptions(self):
+        self.add_tester_actions("kms:Get*")
+        self.evaluate()
+        self.assertResult("C-06.6", "fail")
+
     def test_unapproved_non_read_action_still_fails(self):
         self.add_tester_actions("kms:Get*", "kms:CreateGrant")
-        self.evaluate()
+        self.evaluate_with_exceptions(self.EXAMPLE_EXCEPTIONS)
         check = self.assertResult("C-06.6", "fail")
         self.assertIn("kms:CreateGrant", check["reason"])
         self.assertNotIn("kms:Get*", check["reason"].split("approved exception")[0])
@@ -335,7 +363,7 @@ class AuthorizationTest(EvaluatorTestCase):
                 self.run_dir.mkdir()
                 self.sample = samples.SampleRun()
                 self.add_tester_actions(action)
-                self.evaluate()
+                self.evaluate_with_exceptions(self.EXAMPLE_EXCEPTIONS)
                 self.assertResult("C-06.6", "fail")
 
     def test_inline_wildcard_policy_fails(self):
