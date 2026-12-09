@@ -12,6 +12,7 @@ python -m tester.collect --out evidence
 
 - **AWS identity:** uses the `harborline-tester` AWS profile only. Credentials and profile names already set in the environment are ignored. The collector stops unless the caller is the `harborline-tester` role.
 - **Read-only:** every AWS client refuses any operation not on `ALLOWED_OPERATIONS` in `tester/aws.py`, before the request is built. The one non-read call is `iam:GenerateCredentialReport`, which C-05 requires.
+- **Tester policy:** `bootstrap/harborline-tester-policy.json` allows exactly the IAM actions in `IAM_ACTIONS` (`tester/aws.py`). `tester/tests/test_tester_policy.py` checks those against a saved copy of AWS's Service Authorization Reference. After adding an operation to `ALLOWED_OPERATIONS`, refresh the copy with `python -m tester.refresh_aws_reference`. This fetches public documentation and makes no AWS API call.
 - **Output:** written to `<out>/<UTC timestamp>/<control ID>/`, one JSON file per response, plus `manifest.json` (every file with its SHA-256, the collection time, the caller identity and the tester's git commit). The manifest's own hash is printed at the end.
 - **Never committed:** the collector writes a `.gitignore` containing `*` into the `--out` folder, so output cannot be committed from any path. `/evidence/` is also in the repository `.gitignore`.
 - **Requires** `gitleaks` on `PATH` (C-04) and a GitHub `origin` remote (C-07).

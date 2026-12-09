@@ -1,0 +1,644 @@
+{
+ "actions": {
+  "access-analyzer:ListAnalyzers": {
+   "IsDataPlane": false,
+   "IsList": true,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "access-analyzer:ListArchiveRules": {
+   "IsDataPlane": false,
+   "IsList": true,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "access-analyzer:ListFindings": {
+   "IsDataPlane": false,
+   "IsList": false,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "apigateway:GET": {
+   "IsDataPlane": false,
+   "IsList": false,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "cloudtrail:DescribeTrails": {
+   "IsDataPlane": false,
+   "IsList": false,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "cloudtrail:GetEventSelectors": {
+   "IsDataPlane": false,
+   "IsList": false,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "cloudtrail:GetTrailStatus": {
+   "IsDataPlane": false,
+   "IsList": false,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "dynamodb:BatchGetItem": {
+   "IsDataPlane": true,
+   "IsList": false,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "dynamodb:DescribeTable": {
+   "IsDataPlane": false,
+   "IsList": false,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "dynamodb:GetItem": {
+   "IsDataPlane": true,
+   "IsList": false,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "dynamodb:ListTables": {
+   "IsDataPlane": false,
+   "IsList": true,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "dynamodb:ListTagsOfResource": {
+   "IsDataPlane": false,
+   "IsList": false,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "dynamodb:Query": {
+   "IsDataPlane": true,
+   "IsList": false,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "dynamodb:ReadDataForReplication": {
+   "IsDataPlane": true,
+   "IsList": false,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "dynamodb:ReplicateSettings": {
+   "IsDataPlane": false,
+   "IsList": false,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": true
+  },
+  "dynamodb:Scan": {
+   "IsDataPlane": true,
+   "IsList": false,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "iam:GenerateCredentialReport": {
+   "IsDataPlane": false,
+   "IsList": false,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "iam:GetAccountAuthorizationDetails": {
+   "IsDataPlane": false,
+   "IsList": false,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "iam:GetAccountSummary": {
+   "IsDataPlane": false,
+   "IsList": true,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "iam:GetCredentialReport": {
+   "IsDataPlane": false,
+   "IsList": false,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "iam:GetPolicy": {
+   "IsDataPlane": false,
+   "IsList": false,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "iam:GetPolicyVersion": {
+   "IsDataPlane": false,
+   "IsList": false,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "iam:GetRole": {
+   "IsDataPlane": false,
+   "IsList": false,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "iam:GetRolePolicy": {
+   "IsDataPlane": false,
+   "IsList": false,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "iam:ListAttachedRolePolicies": {
+   "IsDataPlane": false,
+   "IsList": true,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "iam:ListEntitiesForPolicy": {
+   "IsDataPlane": false,
+   "IsList": true,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "iam:ListPolicies": {
+   "IsDataPlane": false,
+   "IsList": true,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "iam:ListRolePolicies": {
+   "IsDataPlane": false,
+   "IsList": true,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "kms:Decrypt": {
+   "IsDataPlane": false,
+   "IsList": false,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": true
+  },
+  "kms:DescribeKey": {
+   "IsDataPlane": false,
+   "IsList": false,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "kms:GetKeyRotationStatus": {
+   "IsDataPlane": false,
+   "IsList": false,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "lambda:ListFunctions": {
+   "IsDataPlane": false,
+   "IsList": true,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "lambda:ListTags": {
+   "IsDataPlane": false,
+   "IsList": false,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "s3:GetAccountPublicAccessBlock": {
+   "IsList": false,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "s3:GetBucketPolicy": {
+   "IsDataPlane": false,
+   "IsList": false,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "s3:GetBucketPublicAccessBlock": {
+   "IsList": false,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "s3:GetBucketTagging": {
+   "IsDataPlane": false,
+   "IsList": false,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "s3:GetEncryptionConfiguration": {
+   "IsDataPlane": false,
+   "IsList": false,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "s3:GetLifecycleConfiguration": {
+   "IsDataPlane": false,
+   "IsList": false,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "s3:GetObject": {
+   "IsDataPlane": true,
+   "IsList": false,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "s3:ListAllMyBuckets": {
+   "IsDataPlane": false,
+   "IsList": true,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "s3:ListBucket": {
+   "IsDataPlane": true,
+   "IsList": true,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "s3express:GetLifecycleConfiguration": {
+   "IsList": false,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "secretsmanager:GetSecretValue": {
+   "IsDataPlane": false,
+   "IsList": false,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "secretsmanager:ListSecretVersionIds": {
+   "IsDataPlane": false,
+   "IsList": false,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "secretsmanager:ListSecrets": {
+   "IsDataPlane": false,
+   "IsList": true,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  },
+  "sts:GetCallerIdentity": {
+   "IsDataPlane": false,
+   "IsList": false,
+   "IsPermissionManagement": false,
+   "IsTaggingOnly": false,
+   "IsWrite": false
+  }
+ },
+ "operations": {
+  "accessanalyzer:ListAnalyzers": {
+   "authorized_actions": [
+    "access-analyzer:ListAnalyzers"
+   ],
+   "reference_operation": "ListAnalyzers",
+   "reference_service": "access-analyzer"
+  },
+  "accessanalyzer:ListArchiveRules": {
+   "authorized_actions": [
+    "access-analyzer:ListArchiveRules"
+   ],
+   "reference_operation": "ListArchiveRules",
+   "reference_service": "access-analyzer"
+  },
+  "accessanalyzer:ListFindingsV2": {
+   "authorized_actions": [
+    "access-analyzer:ListFindings"
+   ],
+   "reference_operation": "ListFindingsV2",
+   "reference_service": "access-analyzer"
+  },
+  "apigateway:GetDomainNames": {
+   "authorized_actions": [
+    "apigateway:GET"
+   ],
+   "reference_operation": "GetDomainNames",
+   "reference_service": "apigateway"
+  },
+  "apigateway:GetMethod": {
+   "authorized_actions": [
+    "apigateway:GET"
+   ],
+   "reference_operation": "GetMethod",
+   "reference_service": "apigateway"
+  },
+  "apigateway:GetResources": {
+   "authorized_actions": [
+    "apigateway:GET"
+   ],
+   "reference_operation": "GetResources",
+   "reference_service": "apigateway"
+  },
+  "apigateway:GetRestApi": {
+   "authorized_actions": [
+    "apigateway:GET"
+   ],
+   "reference_operation": "GetRestApi",
+   "reference_service": "apigateway"
+  },
+  "apigateway:GetRestApis": {
+   "authorized_actions": [
+    "apigateway:GET"
+   ],
+   "reference_operation": "GetRestApis",
+   "reference_service": "apigateway"
+  },
+  "apigateway:GetStages": {
+   "authorized_actions": [
+    "apigateway:GET"
+   ],
+   "reference_operation": "GetStages",
+   "reference_service": "apigateway"
+  },
+  "cloudtrail:DescribeTrails": {
+   "authorized_actions": [
+    "cloudtrail:DescribeTrails"
+   ],
+   "reference_operation": "DescribeTrails",
+   "reference_service": "cloudtrail"
+  },
+  "cloudtrail:GetEventSelectors": {
+   "authorized_actions": [
+    "cloudtrail:GetEventSelectors"
+   ],
+   "reference_operation": "GetEventSelectors",
+   "reference_service": "cloudtrail"
+  },
+  "cloudtrail:GetTrailStatus": {
+   "authorized_actions": [
+    "cloudtrail:GetTrailStatus"
+   ],
+   "reference_operation": "GetTrailStatus",
+   "reference_service": "cloudtrail"
+  },
+  "dynamodb:DescribeTable": {
+   "authorized_actions": [
+    "dynamodb:DescribeTable",
+    "dynamodb:ReadDataForReplication",
+    "dynamodb:ReplicateSettings"
+   ],
+   "reference_operation": "DescribeTable",
+   "reference_service": "dynamodb"
+  },
+  "dynamodb:ListTables": {
+   "authorized_actions": [
+    "dynamodb:ListTables"
+   ],
+   "reference_operation": "ListTables",
+   "reference_service": "dynamodb"
+  },
+  "dynamodb:ListTagsOfResource": {
+   "authorized_actions": [
+    "dynamodb:ListTagsOfResource"
+   ],
+   "reference_operation": "ListTagsOfResource",
+   "reference_service": "dynamodb"
+  },
+  "iam:GenerateCredentialReport": {
+   "authorized_actions": [
+    "iam:GenerateCredentialReport"
+   ],
+   "reference_operation": "GenerateCredentialReport",
+   "reference_service": "iam"
+  },
+  "iam:GetAccountAuthorizationDetails": {
+   "authorized_actions": [
+    "iam:GetAccountAuthorizationDetails"
+   ],
+   "reference_operation": "GetAccountAuthorizationDetails",
+   "reference_service": "iam"
+  },
+  "iam:GetAccountSummary": {
+   "authorized_actions": [
+    "iam:GetAccountSummary"
+   ],
+   "reference_operation": "GetAccountSummary",
+   "reference_service": "iam"
+  },
+  "iam:GetCredentialReport": {
+   "authorized_actions": [
+    "iam:GetCredentialReport"
+   ],
+   "reference_operation": "GetCredentialReport",
+   "reference_service": "iam"
+  },
+  "iam:GetPolicy": {
+   "authorized_actions": [
+    "iam:GetPolicy"
+   ],
+   "reference_operation": "GetPolicy",
+   "reference_service": "iam"
+  },
+  "iam:GetPolicyVersion": {
+   "authorized_actions": [
+    "iam:GetPolicyVersion"
+   ],
+   "reference_operation": "GetPolicyVersion",
+   "reference_service": "iam"
+  },
+  "iam:GetRole": {
+   "authorized_actions": [
+    "iam:GetRole"
+   ],
+   "reference_operation": "GetRole",
+   "reference_service": "iam"
+  },
+  "iam:GetRolePolicy": {
+   "authorized_actions": [
+    "iam:GetRolePolicy"
+   ],
+   "reference_operation": "GetRolePolicy",
+   "reference_service": "iam"
+  },
+  "iam:ListAttachedRolePolicies": {
+   "authorized_actions": [
+    "iam:ListAttachedRolePolicies"
+   ],
+   "reference_operation": "ListAttachedRolePolicies",
+   "reference_service": "iam"
+  },
+  "iam:ListEntitiesForPolicy": {
+   "authorized_actions": [
+    "iam:ListEntitiesForPolicy"
+   ],
+   "reference_operation": "ListEntitiesForPolicy",
+   "reference_service": "iam"
+  },
+  "iam:ListPolicies": {
+   "authorized_actions": [
+    "iam:ListPolicies"
+   ],
+   "reference_operation": "ListPolicies",
+   "reference_service": "iam"
+  },
+  "iam:ListRolePolicies": {
+   "authorized_actions": [
+    "iam:ListRolePolicies"
+   ],
+   "reference_operation": "ListRolePolicies",
+   "reference_service": "iam"
+  },
+  "kms:DescribeKey": {
+   "authorized_actions": [
+    "kms:DescribeKey"
+   ],
+   "reference_operation": "DescribeKey",
+   "reference_service": "kms"
+  },
+  "kms:GetKeyRotationStatus": {
+   "authorized_actions": [
+    "kms:GetKeyRotationStatus"
+   ],
+   "reference_operation": "GetKeyRotationStatus",
+   "reference_service": "kms"
+  },
+  "lambda:ListFunctions": {
+   "authorized_actions": [
+    "lambda:ListFunctions"
+   ],
+   "reference_operation": "ListFunctions",
+   "reference_service": "lambda"
+  },
+  "lambda:ListTags": {
+   "authorized_actions": [
+    "lambda:ListTags"
+   ],
+   "reference_operation": "ListTags",
+   "reference_service": "lambda"
+  },
+  "s3:GetBucketEncryption": {
+   "authorized_actions": [
+    "s3:GetEncryptionConfiguration"
+   ],
+   "reference_operation": "GetBucketEncryption",
+   "reference_service": "s3"
+  },
+  "s3:GetBucketLifecycleConfiguration": {
+   "authorized_actions": [
+    "s3:GetLifecycleConfiguration",
+    "s3express:GetLifecycleConfiguration"
+   ],
+   "reference_operation": "GetBucketLifecycleConfiguration",
+   "reference_service": "s3"
+  },
+  "s3:GetBucketPolicy": {
+   "authorized_actions": [
+    "s3:GetBucketPolicy"
+   ],
+   "reference_operation": "GetBucketPolicy",
+   "reference_service": "s3"
+  },
+  "s3:GetBucketTagging": {
+   "authorized_actions": [
+    "s3:GetBucketTagging"
+   ],
+   "reference_operation": "GetBucketTagging",
+   "reference_service": "s3"
+  },
+  "s3:GetPublicAccessBlock": {
+   "authorized_actions": [
+    "s3:GetBucketPublicAccessBlock"
+   ],
+   "reference_operation": "GetPublicAccessBlock",
+   "reference_service": "s3"
+  },
+  "s3:HeadBucket": {
+   "authorized_actions": [
+    "s3:ListBucket"
+   ],
+   "reference_operation": "HeadBucket",
+   "reference_service": "s3"
+  },
+  "s3:ListBuckets": {
+   "authorized_actions": [
+    "s3:ListAllMyBuckets"
+   ],
+   "reference_operation": "ListBuckets",
+   "reference_service": "s3"
+  },
+  "s3control:GetPublicAccessBlock": {
+   "authorized_actions": [
+    "s3:GetBucketPublicAccessBlock"
+   ],
+   "reference_operation": "GetPublicAccessBlock",
+   "reference_service": "s3"
+  },
+  "secretsmanager:ListSecretVersionIds": {
+   "authorized_actions": [
+    "secretsmanager:ListSecretVersionIds"
+   ],
+   "reference_operation": "ListSecretVersionIds",
+   "reference_service": "secretsmanager"
+  },
+  "secretsmanager:ListSecrets": {
+   "authorized_actions": [
+    "secretsmanager:ListSecrets"
+   ],
+   "reference_operation": "ListSecrets",
+   "reference_service": "secretsmanager"
+  },
+  "sts:GetCallerIdentity": {
+   "authorized_actions": [
+    "sts:GetCallerIdentity"
+   ],
+   "reference_operation": "GetCallerIdentity",
+   "reference_service": "sts"
+  }
+ },
+ "reference_versions": {
+  "access-analyzer": "v1.5",
+  "apigateway": "v1.5",
+  "cloudtrail": "v1.5",
+  "dynamodb": "v1.5",
+  "iam": "v1.5",
+  "kms": "v1.5",
+  "lambda": "v1.5",
+  "s3": "v1.5",
+  "s3express": "v1.5",
+  "secretsmanager": "v1.5",
+  "sts": "v1.5"
+ },
+ "retrieved_on": "2026-12-09",
+ "source": "AWS Service Authorization Reference, machine-readable (https://servicereference.us-east-1.amazonaws.com/)"
+}

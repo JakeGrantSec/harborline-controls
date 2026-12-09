@@ -7,7 +7,7 @@
       "Action": [
         "access-analyzer:ListAnalyzers",
         "access-analyzer:ListArchiveRules",
-        "access-analyzer:ListFindingsV2",
+        "access-analyzer:ListFindings",
         "cloudtrail:DescribeTrails",
         "cloudtrail:GetEventSelectors",
         "cloudtrail:GetTrailStatus",
