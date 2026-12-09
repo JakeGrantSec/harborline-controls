@@ -77,57 +77,90 @@ ALLOWED_OPERATIONS = frozenset({
     ("accessanalyzer", "ListFindingsV2"),
 })
 
-# The IAM action that authorizes each operation in ALLOWED_OPERATIONS, matched
-# against bootstrap/harborline-tester-policy.json by tester/tests/test_tester_policy.py.
-# IAM action names differ from API operation names for S3 and API Gateway.
-# None means the collector needs no IAM permission for the operation.
+# The IAM actions that authorize each operation in ALLOWED_OPERATIONS. The
+# policy in bootstrap/harborline-tester-policy.json must allow exactly these.
+# tester/tests/test_tester_policy.py checks every entry against a saved copy of
+# AWS's Service Authorization Reference (tester/tests/data/aws_authorized_actions.json,
+# refreshed with python -m tester.refresh_aws_reference): each entry must equal
+# the reference's authorized actions, less NOT_GRANTED, unless REFERENCE_CORRECTIONS
+# says otherwise. IAM action names often differ from API operation names.
 IAM_ACTIONS = {
-    ("sts", "GetCallerIdentity"): "sts:GetCallerIdentity",
-    ("s3", "ListBuckets"): "s3:ListAllMyBuckets",
-    ("s3", "GetBucketTagging"): "s3:GetBucketTagging",
-    ("s3", "GetBucketEncryption"): "s3:GetEncryptionConfiguration",
-    ("s3", "GetBucketPolicy"): "s3:GetBucketPolicy",
-    ("s3", "GetPublicAccessBlock"): "s3:GetBucketPublicAccessBlock",
-    ("s3", "GetBucketLifecycleConfiguration"): "s3:GetLifecycleConfiguration",
-    # botocore's own region lookup. It reads the region from the response
-    # headers, which S3 returns on a 403 as well, so s3:ListBucket (which would
-    # also allow listing object keys) is not granted.
-    ("s3", "HeadBucket"): None,
-    ("s3control", "GetPublicAccessBlock"): "s3:GetAccountPublicAccessBlock",
-    ("dynamodb", "ListTables"): "dynamodb:ListTables",
-    ("dynamodb", "DescribeTable"): "dynamodb:DescribeTable",
-    ("dynamodb", "ListTagsOfResource"): "dynamodb:ListTagsOfResource",
-    ("kms", "DescribeKey"): "kms:DescribeKey",
-    ("kms", "GetKeyRotationStatus"): "kms:GetKeyRotationStatus",
+    ("sts", "GetCallerIdentity"): ("sts:GetCallerIdentity",),
+    ("s3", "ListBuckets"): ("s3:ListAllMyBuckets",),
+    ("s3", "GetBucketTagging"): ("s3:GetBucketTagging",),
+    ("s3", "GetBucketEncryption"): ("s3:GetEncryptionConfiguration",),
+    ("s3", "GetBucketPolicy"): ("s3:GetBucketPolicy",),
+    ("s3", "GetPublicAccessBlock"): ("s3:GetBucketPublicAccessBlock",),
+    ("s3", "GetBucketLifecycleConfiguration"): ("s3:GetLifecycleConfiguration",),
+    # botocore's own region lookup; see NOT_GRANTED.
+    ("s3", "HeadBucket"): (),
+    ("s3control", "GetPublicAccessBlock"): ("s3:GetAccountPublicAccessBlock",),
+    ("dynamodb", "ListTables"): ("dynamodb:ListTables",),
+    ("dynamodb", "DescribeTable"): ("dynamodb:DescribeTable",),
+    ("dynamodb", "ListTagsOfResource"): ("dynamodb:ListTagsOfResource",),
+    ("kms", "DescribeKey"): ("kms:DescribeKey",),
+    ("kms", "GetKeyRotationStatus"): ("kms:GetKeyRotationStatus",),
     # API Gateway REST API management actions are named after the HTTP method.
-    ("apigateway", "GetRestApis"): "apigateway:GET",
-    ("apigateway", "GetRestApi"): "apigateway:GET",
-    ("apigateway", "GetStages"): "apigateway:GET",
-    ("apigateway", "GetResources"): "apigateway:GET",
-    ("apigateway", "GetMethod"): "apigateway:GET",
-    ("apigateway", "GetDomainNames"): "apigateway:GET",
-    ("cloudtrail", "DescribeTrails"): "cloudtrail:DescribeTrails",
-    ("cloudtrail", "GetTrailStatus"): "cloudtrail:GetTrailStatus",
-    ("cloudtrail", "GetEventSelectors"): "cloudtrail:GetEventSelectors",
-    ("secretsmanager", "ListSecrets"): "secretsmanager:ListSecrets",
-    ("secretsmanager", "ListSecretVersionIds"): "secretsmanager:ListSecretVersionIds",
-    ("lambda", "ListFunctions"): "lambda:ListFunctions",
-    ("lambda", "ListTags"): "lambda:ListTags",
-    ("iam", "GenerateCredentialReport"): "iam:GenerateCredentialReport",
-    ("iam", "GetCredentialReport"): "iam:GetCredentialReport",
-    ("iam", "GetAccountSummary"): "iam:GetAccountSummary",
-    ("iam", "ListPolicies"): "iam:ListPolicies",
-    ("iam", "GetAccountAuthorizationDetails"): "iam:GetAccountAuthorizationDetails",
-    ("iam", "GetPolicy"): "iam:GetPolicy",
-    ("iam", "GetPolicyVersion"): "iam:GetPolicyVersion",
-    ("iam", "ListEntitiesForPolicy"): "iam:ListEntitiesForPolicy",
-    ("iam", "GetRole"): "iam:GetRole",
-    ("iam", "ListAttachedRolePolicies"): "iam:ListAttachedRolePolicies",
-    ("iam", "ListRolePolicies"): "iam:ListRolePolicies",
-    ("iam", "GetRolePolicy"): "iam:GetRolePolicy",
-    ("accessanalyzer", "ListAnalyzers"): "access-analyzer:ListAnalyzers",
-    ("accessanalyzer", "ListArchiveRules"): "access-analyzer:ListArchiveRules",
-    ("accessanalyzer", "ListFindingsV2"): "access-analyzer:ListFindingsV2",
+    ("apigateway", "GetRestApis"): ("apigateway:GET",),
+    ("apigateway", "GetRestApi"): ("apigateway:GET",),
+    ("apigateway", "GetStages"): ("apigateway:GET",),
+    ("apigateway", "GetResources"): ("apigateway:GET",),
+    ("apigateway", "GetMethod"): ("apigateway:GET",),
+    ("apigateway", "GetDomainNames"): ("apigateway:GET",),
+    ("cloudtrail", "DescribeTrails"): ("cloudtrail:DescribeTrails",),
+    ("cloudtrail", "GetTrailStatus"): ("cloudtrail:GetTrailStatus",),
+    ("cloudtrail", "GetEventSelectors"): ("cloudtrail:GetEventSelectors",),
+    ("secretsmanager", "ListSecrets"): ("secretsmanager:ListSecrets",),
+    ("secretsmanager", "ListSecretVersionIds"): ("secretsmanager:ListSecretVersionIds",),
+    ("lambda", "ListFunctions"): ("lambda:ListFunctions",),
+    ("lambda", "ListTags"): ("lambda:ListTags",),
+    ("iam", "GenerateCredentialReport"): ("iam:GenerateCredentialReport",),
+    ("iam", "GetCredentialReport"): ("iam:GetCredentialReport",),
+    ("iam", "GetAccountSummary"): ("iam:GetAccountSummary",),
+    ("iam", "ListPolicies"): ("iam:ListPolicies",),
+    ("iam", "GetAccountAuthorizationDetails"): ("iam:GetAccountAuthorizationDetails",),
+    ("iam", "GetPolicy"): ("iam:GetPolicy",),
+    ("iam", "GetPolicyVersion"): ("iam:GetPolicyVersion",),
+    ("iam", "ListEntitiesForPolicy"): ("iam:ListEntitiesForPolicy",),
+    ("iam", "GetRole"): ("iam:GetRole",),
+    ("iam", "ListAttachedRolePolicies"): ("iam:ListAttachedRolePolicies",),
+    ("iam", "ListRolePolicies"): ("iam:ListRolePolicies",),
+    ("iam", "GetRolePolicy"): ("iam:GetRolePolicy",),
+    ("accessanalyzer", "ListAnalyzers"): ("access-analyzer:ListAnalyzers",),
+    ("accessanalyzer", "ListArchiveRules"): ("access-analyzer:ListArchiveRules",),
+    # There is no ListFindingsV2 IAM action: AWS authorizes ListFindingsV2 with
+    # ListFindings.
+    ("accessanalyzer", "ListFindingsV2"): ("access-analyzer:ListFindings",),
+}
+
+# Actions the reference lists for an operation that the tester deliberately does
+# not get, with the reason. Each one is checked against the reference.
+NOT_GRANTED = {
+    ("s3", "HeadBucket"): {
+        "s3:ListBucket": "The collector never calls HeadBucket; botocore calls it only to find a bucket's "
+                         "region, and S3 returns the region header on a 403 as well. s3:ListBucket would "
+                         "also allow listing object keys.",
+    },
+    ("s3", "GetBucketLifecycleConfiguration"): {
+        "s3express:GetLifecycleConfiguration": "Only for S3 Express directory buckets; the in-scope buckets "
+                                               "are general purpose buckets.",
+    },
+    ("dynamodb", "DescribeTable"): {
+        "dynamodb:ReadDataForReplication": "Only for global table replicas; no in-scope table has replicas. "
+                                           "It reads table data.",
+        "dynamodb:ReplicateSettings": "Only for global table replicas; no in-scope table has replicas. "
+                                      "It is a write action.",
+    },
+}
+
+# Operations where the machine-readable reference is wrong for this client, with
+# the source used instead.
+REFERENCE_CORRECTIONS = {
+    ("s3control", "GetPublicAccessBlock"): (
+        "The machine-readable reference merges the S3 and S3 Control GetPublicAccessBlock operations and "
+        "lists only s3:GetBucketPublicAccessBlock. The S3 User Guide (Blocking public access to your Amazon "
+        "S3 storage, Permissions) names s3:GetAccountPublicAccessBlock for reading the account-level settings."
+    ),
 }
 
 # Never allowed, whatever is added above. Checked by the unit tests too.
