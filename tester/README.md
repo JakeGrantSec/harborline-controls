@@ -36,6 +36,11 @@ python -m tester.evaluate --run evidence/<UTC timestamp> [--manifest-sha256 <has
   and a reason. Anything the evidence cannot prove is `not_tested`, never passed. A control passes only if every
   check passes. Each check lists the population tested, resources left out and why, gaps in the evidence, and
   the evidence files used with their hashes.
+- **Nothing to examine is not tested:** an item with nothing inside it to examine (a Lambda function with no
+  environment variables in C-04.2, a policy with no Allow statement in C-06.1 and C-06.6) is listed under
+  `excluded` with a reason starting "nothing to examine:", not in the population. If that leaves the population
+  empty, the check passes with an empty population and says why, so a reviewer (and Cledger's `empty_population`
+  flag) can see that nothing was tested.
 - **Reproducible:** thresholds come from `controls.yaml`; ages (secrets, access keys) are measured from
   `collection_started_at` in the manifest, not the current time.
 - **Output:** `results.json` and `results.md` in the run folder (never the repository), with the manifest hash and

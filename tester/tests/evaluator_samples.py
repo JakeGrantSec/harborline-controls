@@ -79,7 +79,7 @@ class SampleRun:
         self.buckets = {
             LOAN_BUCKET: {"tags": dict(SCOPE), "encryption": "aws:kms", "key": CMK_ARN,
                           "policy": bucket_policy(LOAN_BUCKET), "public_access": dict(ALL_BLOCKED)},
-            LOG_BUCKET: {"tags": dict(SCOPE, purpose="audit-log"), "encryption": "aws:kms", "key": None,
+            LOG_BUCKET: {"tags": dict(SCOPE, purpose="audit-log"), "encryption": "AES256", "key": None,
                          "policy": bucket_policy(LOG_BUCKET), "public_access": dict(ALL_BLOCKED),
                          "lifecycle": [{"ID": "expire-after-365-days", "Status": "Enabled", "Filter": {},
                                         "Expiration": {"Days": 365},
@@ -281,6 +281,13 @@ class SampleRun:
         log = self.buckets[LOG_BUCKET]
         self.aws(c, "s3", "GetPublicAccessBlock", LOG_BUCKET,
                  {"PublicAccessBlockConfiguration": log["public_access"]}, Bucket=LOG_BUCKET)
+        if log["encryption"] is None:
+            self.aws(c, "s3", "GetBucketEncryption", LOG_BUCKET, None,
+                     error="ServerSideEncryptionConfigurationNotFoundError", Bucket=LOG_BUCKET)
+        else:
+            self.aws(c, "s3", "GetBucketEncryption", LOG_BUCKET, {"ServerSideEncryptionConfiguration": {
+                "Rules": [{"ApplyServerSideEncryptionByDefault": {"SSEAlgorithm": log["encryption"]}}]}},
+                Bucket=LOG_BUCKET)
         self.aws(c, "s3", "GetBucketLifecycleConfiguration", LOG_BUCKET, {"Rules": log["lifecycle"]},
                  Bucket=LOG_BUCKET)
 
@@ -300,10 +307,12 @@ class SampleRun:
         for f in self.functions:
             arn = f"arn:aws:lambda:{REGION}:{ACCOUNT}:function:{f['FunctionName']}"
             # The collector saves only names and match results; values are discarded.
-            names = [{"Name": k, "MatchesCredentialPattern": matches_credential_pattern(v)}
-                     for k, v in sorted(f["env"].items())]
-            functions.append({"FunctionName": f["FunctionName"], "FunctionArn": arn + ":$LATEST",
-                              "Version": "$LATEST", "Environment": {"VariableNames": names}})
+            entry = {"FunctionName": f["FunctionName"], "FunctionArn": arn + ":$LATEST", "Version": "$LATEST"}
+            if f["env"] is not None:  # None: no Environment key, as for a function without variables
+                entry["Environment"] = {"VariableNames": [
+                    {"Name": k, "MatchesCredentialPattern": matches_credential_pattern(v)}
+                    for k, v in sorted(f["env"].items())]}
+            functions.append(entry)
         self.aws(c, "lambda", "ListFunctions", "page001", {"Functions": functions}, FunctionVersion="ALL")
         for f in self.functions:
             arn = f"arn:aws:lambda:{REGION}:{ACCOUNT}:function:{f['FunctionName']}"

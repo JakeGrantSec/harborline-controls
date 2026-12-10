@@ -5,6 +5,12 @@ records the population it tested, the resources left out and why, and the
 evidence files it used. Thresholds, tags and approved lists come from the
 control library; ages are measured from the collection time in the manifest.
 
+An item with nothing inside it to examine (a Lambda function with no
+environment variables, a policy with no Allow statement) is not counted as
+tested: it is recorded under excluded, with the reason. If that leaves the
+population empty, the check reports an empty population rather than a tested
+item.
+
 Only verified evidence (tester/integrity.py) and the control library are read.
 """
 
@@ -16,6 +22,11 @@ from dataclasses import dataclass, field
 
 from .checks import (FAIL, NOT_TESTED, PASS, Check, age_days, as_list, items_text, parse_time,
                      policy_document, statements)
+
+
+# Start of the reason recorded for an item left out because nothing inside it
+# could be examined.
+NOTHING_TO_EXAMINE = "nothing to examine: "
 
 
 class Context:
@@ -516,14 +527,17 @@ def evaluate_c03(ctx):
     c5 = Check("C-03.5", "Public access is blocked on the audit log bucket (all four Block Public Access settings).")
     c6 = Check("C-03.6", f"The audit log bucket has an enabled lifecycle rule and no rule deletes logs in fewer "
                          f"than {retention} days.")
+    c7 = Check("C-03.7", "The audit log bucket has default encryption with S3 managed keys (SSE-S3) or an AWS KMS "
+                         "key (SSE-KMS or DSSE-KMS).")
     trail_checks = (c2, c3, c4)
+    log_checks = (c5, c6, c7)
 
     described = ctx.ev.find(c, "cloudtrail", "DescribeTrails")
     for check in (c1, *trail_checks):
         check.use(*described)
     if not described or described[0].error:
         reason = f"DescribeTrails returned {described[0].error}" if described else "no DescribeTrails output"
-        for check in (c1, *trail_checks, c5, c6):
+        for check in (c1, *trail_checks, *log_checks):
             check.gap(reason)
         trails = []
     else:
@@ -590,7 +604,7 @@ def evaluate_c03(ctx):
             log_buckets.setdefault(store.name, (f"tagged {ctx.tag_text(ctx.audit_tag)}", "AWSLogs/"))
 
     if not log_buckets and not covering:
-        for check in (c5, c6):
+        for check in log_checks:
             check.gap("no multi-region trail and no audit log bucket found, so there is no log bucket to test")
     for bucket, (why, log_root) in sorted(log_buckets.items()):
         label = f"bucket {bucket} ({why})"
@@ -604,7 +618,17 @@ def evaluate_c03(ctx):
         else:
             c5.add(label, *_public_access_result(block[0]), block)
 
-        lifecycle = ctx.ev.find(c, "s3", "GetBucketLifecycleConfiguration", Bucket=bucket)
+        encryption = ctx.ev.find(c, "s3", "GetBucketEncryption", Bucket=bucket)
+        if not encryption:
+            c7.add(label, NOT_TESTED, "no GetBucketEncryption output")
+        elif encryption[0].error == "ServerSideEncryptionConfigurationNotFoundError":
+            c7.add(label, FAIL, "no default encryption configuration", encryption)
+        elif encryption[0].error:
+            c7.add(label, NOT_TESTED, f"GetBucketEncryption returned {encryption[0].error}", encryption)
+        else:
+            c7.add(label, *_log_encryption_result(encryption[0]), encryption)
+
+        lifecycle =ctx.ev.find(c, "s3", "GetBucketLifecycleConfiguration", Bucket=bucket)
         if not lifecycle:
             c6.add(label, NOT_TESTED, "no GetBucketLifecycleConfiguration output")
             continue
@@ -615,7 +639,20 @@ def evaluate_c03(ctx):
             c6.add(label, NOT_TESTED, f"GetBucketLifecycleConfiguration returned {lifecycle[0].error}", lifecycle)
             continue
         c6.add(label, *_retention_result(lifecycle[0].data() or {}, log_root, retention), lifecycle)
-    return [c1, c2, c3, c4, c5, c6]
+    return [c1, c2, c3, c4, c5, c6, c7]
+
+
+LOG_BUCKET_ALGORITHMS = ("AES256", *KMS_ALGORITHMS)
+
+
+def _log_encryption_result(item):
+    rules = ((item.data() or {}).get("ServerSideEncryptionConfiguration") or {}).get("Rules") or []
+    algorithms = [(r.get("ApplyServerSideEncryptionByDefault") or {}).get("SSEAlgorithm") for r in rules]
+    accepted = [a for a in algorithms if a in LOG_BUCKET_ALGORITHMS]
+    if accepted:
+        kind = "SSE-S3" if accepted[0] == "AES256" else "KMS"
+        return PASS, f"default encryption {accepted[0]} ({kind})"
+    return FAIL, f"default encryption is {', '.join(a or 'none' for a in algorithms) or 'none'}, not SSE-S3 or KMS"
 
 
 PUBLIC_ACCESS_SETTINGS = ("BlockPublicAcls", "IgnorePublicAcls", "BlockPublicPolicy", "RestrictPublicBuckets")
@@ -699,6 +736,7 @@ def evaluate_c04(ctx):
     for gap in _list_gaps(function_pages, "Lambda function", "ListFunctions"):
         c2.gap(gap)
     by_name = {}
+    empty_functions = []
     for page in function_pages:
         for function in (page.data() or {}).get("Functions") or [] if not page.error else []:
             by_name.setdefault(function.get("FunctionName"), []).append(function)
@@ -727,13 +765,20 @@ def evaluate_c04(ctx):
                        (f"; note: {', '.join(matched)} match a credential pattern" if matched else ""), tags)
             continue
         c2.use(*tags)
+        count = sum(len((f.get("Environment") or {}).get("VariableNames") or []) for f in versions)
         if matched:
             c2.add(label, FAIL, f"matches a credential pattern: {', '.join(matched)}")
         elif unreadable:
             c2.add(label, NOT_TESTED, "; ".join(unreadable))
+        elif count == 0:
+            # Nothing inside the function was examined, so it does not count as tested.
+            c2.exclude(label, NOTHING_TO_EXAMINE + "no environment variables in any version", tags)
+            empty_functions.append(name)
         else:
-            count = sum(len((f.get("Environment") or {}).get("VariableNames") or []) for f in versions)
             c2.add(label, PASS, f"{count} variable name(s) checked across versions, none matches a credential pattern")
+    if empty_functions and function_pages and not any(p.error for p in function_pages):
+        c2.allow_empty("No in-scope Lambda function has an environment variable to examine; each is listed under "
+                       "excluded with the reason.")
 
     runs = [i for i in ctx.ev.find(c) if (i.request or {}).get("command") == "gitleaks git"]
     reports = [i for i in runs if i.path.endswith("gitleaks_report.json")]
@@ -975,6 +1020,10 @@ def denies_secret_retrieval(document, partition, region, account):
     return False
 
 
+def has_allow_statement(document):
+    return any(st.get("Effect") == "Allow" for st in statements(document))
+
+
 def allows_everything(document):
     for st in statements(document):
         if st.get("Effect") != "Allow" or "NotAction" in st or "NotResource" in st:
@@ -1029,9 +1078,6 @@ def evaluate_c06(ctx):
         if page.params.get("Filter") and missing:
             c1.gap(f"GetAccountAuthorizationDetails was filtered without {', '.join(sorted(missing))}, so some "
                    "inline policies were not collected")
-    if pages and details and not any(p.error for p in pages + details):
-        c1.allow_empty("There are no customer-managed policies and no inline policies on any IAM role, user "
-                       "or group.")
     for page in details:
         data = page.data() or {} if not page.error else {}
         for kind, list_key, name_key, policies_key in INLINE_POLICY_LISTS:
@@ -1041,6 +1087,8 @@ def evaluate_c06(ctx):
                     document = policy_document(inline.get("PolicyDocument"))
                     if document is None:
                         c1.add(label, NOT_TESTED, "the policy document could not be read", [page])
+                    elif not has_allow_statement(document):
+                        c1.exclude(label, NOTHING_TO_EXAMINE + "the policy has no Allow statement", [page])
                     elif allows_everything(document):
                         c1.add(label, FAIL, "allows Action * on Resource *", [page])
                     else:
@@ -1058,10 +1106,19 @@ def evaluate_c06(ctx):
             document = policy_document(((found[0].data() or {}).get("PolicyVersion") or {}).get("Document"))
             if document is None:
                 c1.add(label, NOT_TESTED, "the policy document could not be read", found)
+            elif not has_allow_statement(document):
+                c1.exclude(label, NOTHING_TO_EXAMINE + "the policy has no Allow statement", found)
             elif allows_everything(document):
                 c1.add(label, FAIL, f"allows Action * on Resource * (attached to {attached} identities)", found)
             else:
                 c1.add(label, PASS, "no statement allows all actions on all resources", found)
+    if pages and details and not any(p.error for p in pages + details):
+        if c1.excluded:
+            c1.allow_empty("No customer-managed policy and no inline policy on an IAM role, user or group has an "
+                           "Allow statement to examine; each is listed under excluded with the reason.")
+        else:
+            c1.allow_empty("There are no customer-managed policies and no inline policies on any IAM role, user "
+                           "or group.")
 
     # C-06.2 administrators against the approved list.
     pages = ctx.ev.find(c, "iam", "ListEntitiesForPolicy")
@@ -1217,9 +1274,17 @@ def _evaluate_tester_role(ctx, c, c6, c7, exceptions):
             exceptions[action]["used_by"].append(label)
         return "".join(f"; approved exception {a} ({exceptions[a]['reason']})" for a in dict.fromkeys(found[APPROVED]))
 
+    def allows_nothing(found):
+        return not any(found.values())
+
+    emptied = any(allows_nothing(found) for _, found, _ in identity_results + ([boundary_result] if boundary_result
+                                                                               else []))
+
     for label, found, verdict in identity_results:
         note = approved_note(label, found)
-        if verdict == READ:
+        if allows_nothing(found):
+            c6.exclude(label, NOTHING_TO_EXAMINE + "the policy allows no action (no Allow statement)")
+        elif verdict == READ:
             c6.add(label, PASS, f"allows only read actions ({len(found[READ])} action pattern(s)){note}")
         elif limited:
             c6.add(label, PASS, f"allows {items_text(found[WRITE] + found[UNKNOWN])}, but the read-only "
@@ -1232,7 +1297,10 @@ def _evaluate_tester_role(ctx, c, c6, c7, exceptions):
     if boundary_result:
         label, found, verdict = boundary_result
         note = approved_note(label, found)
-        if verdict == READ:
+        if allows_nothing(found):
+            # Still caps every identity policy (limited is true), but there is no action in it to examine.
+            c6.exclude(label, NOTHING_TO_EXAMINE + "the boundary allows no action, so the role can perform none")
+        elif verdict == READ:
             c6.add(label, PASS, "allows only read actions, so the role is read-only whatever its identity "
                                 f"policies allow{note}")
         else:
@@ -1243,6 +1311,9 @@ def _evaluate_tester_role(ctx, c, c6, c7, exceptions):
             c6.gap(gap)
     if not identity and not incomplete and not boundary:
         c6.allow_empty("The tester role has no policies, so it can perform no actions.")
+    elif emptied and not c6.population and (limited or not incomplete):
+        c6.allow_empty("None of the tester role's policies allows any action, so the role can perform none; each "
+                       "policy is listed under excluded with the reason.")
 
     # C-06.7: an unconditional deny of GetSecretValue in any of its policies.
     denying = [label for label, doc in identity + ([boundary] if boundary else [])

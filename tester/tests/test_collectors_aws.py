@@ -89,6 +89,8 @@ class C03Test(RunTestCase):
         s3.add_response("get_public_access_block", {"PublicAccessBlockConfiguration": {
             "BlockPublicAcls": True, "IgnorePublicAcls": True, "BlockPublicPolicy": True,
             "RestrictPublicBuckets": True}}, {"Bucket": AUDIT})
+        s3.add_response("get_bucket_encryption", {"ServerSideEncryptionConfiguration": {"Rules": [
+            {"ApplyServerSideEncryptionByDefault": {"SSEAlgorithm": "AES256"}}]}}, {"Bucket": AUDIT})
         s3.add_response("get_bucket_lifecycle_configuration", {"Rules": [
             {"ID": "harborline-expire", "Status": "Enabled", "Expiration": {"Days": 365}, "Filter": {}}]},
             {"Bucket": AUDIT})
@@ -98,6 +100,9 @@ class C03Test(RunTestCase):
         saved = self.saved("C-03")
         status = next(v for k, v in saved.items() if "GetTrailStatus" in k)
         self.assertTrue(status["IsLogging"])
+        encryption = next(v for k, v in saved.items() if "GetBucketEncryption_harborline-audit-logs-test" in k)
+        rule = encryption["ServerSideEncryptionConfiguration"]["Rules"][0]
+        self.assertEqual(rule["ApplyServerSideEncryptionByDefault"]["SSEAlgorithm"], "AES256")
 
 
 class C04Test(RunTestCase):

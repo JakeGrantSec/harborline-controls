@@ -3,17 +3,24 @@
 # reviewed pull request (C-07), like any other change.
 
 library:
-  version: "1.2"
+  version: "1.3"
   company: Harborline Financial Technologies (fictional B2B fintech SaaS company)
   approved_by: JakeGrantSec
   approved_on: "2026-11-15"
-  amended_on: "2026-12-09"
+  amended_on: "2026-12-10"
   amendments:
     - C-01 accepts AWS managed KMS keys and is scoped to stores holding customer data.
     - C-04 rotation is manual at least every 90 days, tested by the age of each secret's current version.
     - "2026-11-21: C-06 allows the tester role the non-read actions listed in approved_tester_non_read_actions (approved-lists.yaml); any other non-read action still fails."
     - "2026-11-21: C-06 wildcard policy check covers every inline policy on every IAM role, user and group, as well as customer-managed policies."
     - "2026-12-09: The tester role's policy is replaced by bootstrap/harborline-tester-policy.json, which allows only the exact actions the collector calls. The collector needs no non-read action, so approved_tester_non_read_actions is empty and every non-read action on the tester role fails C-06."
+    - "2026-12-10: Version 1.3. An item with nothing inside it to examine is not counted as tested: it is listed under excluded with the reason (scope.population). This applies to a Lambda function with no environment variables (C-04.2) and to a policy with no Allow statement (C-06.1 and C-06.6). Every item this moves was previously recorded as a pass, and a check left with an empty population still passes, so this change alone alters no pass or fail outcome, including for evidence run 20261209T162749Z."
+    - "2026-12-10: C-03 adds a check (C-03.7) that the audit log bucket (tagged purpose=audit-log) has default encryption with SSE-S3 or a KMS key. The collector reads get-bucket-encryption for that bucket under C-03; the tester policy already allows it. Runs collected before this change have no such output, so C-03.7, and therefore C-03, is not_tested when they are re-evaluated."
+    - "2026-12-10: C-02 statement narrowed to what the checks test: the in-scope S3 buckets and the customer API. known_gap added: TLS enforcement for the DynamoDB table is not tested."
+    - "2026-12-10: C-03 statement narrowed: data-access logging covers the in-scope S3 bucket, and 'access-restricted' is replaced by what is tested (Block Public Access). known_gap entries added: data-event logging for the DynamoDB table is not tested, and access to the log bucket is tested only through Block Public Access."
+    - "2026-12-10: C-03 and C-05 pass criteria name each condition instead of 'all four checks' and 'all three checks'."
+    - "2026-12-10: C-05 adds a manual test step for the IAM Identity Center MFA settings, through which people sign in, and a known_gap until that step is in place."
+    - "2026-12-10: known_gap is a list in every control that has one."
   note: >-
     Framework references were drafted from working knowledge and have not yet been
     checked against the published standards. Verify before citing them.
@@ -22,7 +29,11 @@ scope:
   account: Dedicated AWS account holding synthetic data only.
   in_scope_tag: {key: scope, value: harborline}
   audit_log_tag: {key: purpose, value: audit-log}
-  population: Every test covers the full in-scope population, not a sample.
+  population: >-
+    Every test covers the full in-scope population, not a sample. An item with
+    nothing inside it to examine (for example a Lambda function with no
+    environment variables) is not counted as tested: it is listed as excluded,
+    with the reason.
   evidence_rule: >-
     Evidence is the raw API output, saved with a timestamp and a SHA-256 hash
     before anything interprets it.
@@ -73,8 +84,8 @@ controls:
     operates: Continuously
     tested: Every run
     statement: >-
-      All in-scope endpoints and data stores reject unencrypted connections and
-      require TLS 1.2 or higher.
+      In-scope S3 buckets deny requests made without TLS, and the customer API
+      accepts HTTPS only, with a minimum of TLS 1.2.
     test_procedure:
       - For each in-scope bucket, run get-bucket-policy and confirm a statement that denies requests when aws:SecureTransport is false.
       - For the customer API, record the endpoint's security policy and confirm a minimum of TLS 1.2.
@@ -84,6 +95,9 @@ controls:
       Every bucket policy contains the deny statement, and the API accepts HTTPS
       only at TLS 1.2 or higher.
     seeded_failure: A tagged bucket whose policy lacks the deny statement.
+    known_gap:
+      - TLS enforcement for the loan records DynamoDB table is not tested. No check examines it, so this control makes no claim about it.
+      - For S3 buckets the checks confirm only that requests without TLS are denied. They do not test a minimum TLS version for S3.
     mappings:
       soc2: [CC6.7]
       nist_800_53: [SC-8, SC-8(1), SC-13]
@@ -97,20 +111,29 @@ controls:
     operates: Continuously
     tested: Every run
     statement: >-
-      API activity in all regions and data access to in-scope stores is logged to
-      a tamper-evident, access-restricted log store and retained for at least 365
-      days.
+      API activity in all regions is logged by a multi-region CloudTrail trail
+      with log file validation, and data access to the in-scope S3 bucket is
+      logged as S3 data events. The logs are kept in a log bucket that has S3
+      Block Public Access on, has default encryption, and retains logs for at
+      least 365 days.
     test_procedure:
       - Run describe-trails and confirm a multi-region trail with log file validation enabled.
       - Run get-trail-status and confirm the trail is logging.
       - Run get-event-selectors and confirm data events are recorded for the in-scope bucket.
       - For the log bucket, confirm public access is blocked and the lifecycle rule retains logs for at least 365 days.
-    evidence: Saved trail configuration, trail status, event selectors and log bucket settings.
-    pass_criteria: All four checks pass for the trail that covers the in-scope account.
+      - For the log bucket (tagged purpose=audit-log), run get-bucket-encryption and confirm default encryption with SSE-S3 or a KMS key.
+    evidence: Saved trail configuration, trail status, event selectors and log bucket settings, including its default encryption.
+    pass_criteria: >-
+      A multi-region trail exists, has log file validation enabled, is logging,
+      and records read and write data events for every in-scope bucket; and its
+      log bucket has every Block Public Access setting on, has default
+      encryption with SSE-S3 or a KMS key, and has no lifecycle rule that
+      deletes logs in fewer than 365 days.
     seeded_failure: Log file validation turned off on the trail.
-    known_gap: >-
-      Object reads of the audit log bucket itself are not recorded; accepted for
-      the sandbox.
+    known_gap:
+      - Object reads of the audit log bucket itself are not recorded; accepted for the sandbox.
+      - Data-event logging for the loan records DynamoDB table is not tested. No check examines it, so this control makes no claim about it.
+      - Access to the log bucket is tested only through S3 Block Public Access. Its bucket policy, and the IAM permissions that allow reading or deleting logs, are not tested by this control.
     mappings:
       soc2: [CC7.2]
       nist_800_53: [AU-2, AU-9, AU-11, AU-12]
@@ -133,7 +156,7 @@ controls:
       and the test measures the age of the secret's current version.
     test_procedure:
       - Run list-secrets, then list-secret-version-ids for each secret, and record the creation date of its current version. The tester reads metadata only; its role is denied the action that retrieves secret values.
-      - For each in-scope Lambda function, read the environment variable names and run a pattern match for credential formats. The script discards the values before saving evidence.
+      - For each in-scope Lambda function, read the environment variable names and run a pattern match for credential formats. The script discards the values before saving evidence. A function with no environment variables is listed as excluded, with the reason, not as tested.
       - Run a secret scanner over the full history of the repository and record the number of findings.
     evidence: Secret metadata, variable names with match results, and the scanner report.
     pass_criteria: >-
@@ -161,9 +184,21 @@ controls:
       - Generate and retrieve the IAM credential report. For each user with a console password, confirm MFA is active; for each active access key, confirm its age is 90 days or less.
       - Run get-account-summary and confirm root MFA is enabled and no root access keys exist.
       - For each method on the customer API, record the authorization type and confirm it is not NONE.
-    evidence: The credential report, the account summary and the API method configuration.
-    pass_criteria: All three checks pass with no exceptions.
+      - "Manual: during each run, the control owner exports or screenshots the IAM Identity Center MFA settings, saves the file as manual evidence and records its SHA-256 and the date it was taken."
+    evidence: >-
+      The credential report, the account summary and the API method
+      configuration, plus the manual export or screenshot of the IAM Identity
+      Center MFA settings with its SHA-256.
+    pass_criteria: >-
+      Every IAM user with a console password has MFA active, every active
+      access key is no more than 90 days old, the root account has MFA enabled
+      and no access keys, and every method on the customer API requires
+      authorization. For the manual step, the Identity Center export shows MFA
+      required at sign-in; the automated evaluator does not assess this part
+      (see known_gap).
     seeded_failure: A test user with a console password and no MFA device.
+    known_gap:
+      - People sign in through IAM Identity Center, and no automated check covers its MFA settings. No read-only AWS API for them has been identified. Until the manual step is in place and reviewed each run, MFA for Identity Center users is not tested, and the evaluator's C-05 result does not cover it.
     mappings:
       soc2: [CC6.1, CC6.6]
       nist_800_53: [IA-2, IA-2(1), IA-2(2), IA-5]
