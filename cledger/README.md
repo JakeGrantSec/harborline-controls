@@ -40,11 +40,34 @@ mode in the same second), it refuses to write and exits with code 2. Nothing is 
 | `request.json` | Exactly what was sent (endpoint, client settings, request body), without the API key | yes |
 | `response.json` | The raw API response | no |
 | `narratives.json` | Per control: the evaluator's results (copied), the code flags and the agent's draft | no |
-| `narratives.md` | Per control: the result copied from the evaluator, the code flags, then the draft labelled "Agent-written draft — requires human review", with a blank "Reviewed by / Date" line | no |
+| `narratives.md` | Per control: the result copied from the evaluator, the code flags, then the draft labelled "Agent-written draft — requires human review". It has no review line: it is never edited after it is written (see [Review](#review)) | no |
 | `cledger-manifest.json` | Run folder, manifest and results.json SHA-256, prompt.md and config.yaml SHA-256, git commit, model requested and returned, request ID, token usage, timestamps, problems, and the SHA-256 of every other output file | yes |
 
 Exit codes: 0 narratives written (or dry run done); 2 bad arguments, settings, API key or output folder; 3 an input check failed;
 4 the model's output was invalid; 5 the API call failed.
+
+## Review
+
+`narratives.md` must never be edited after it is written, because its SHA-256 is in `cledger-manifest.json`.
+Record the human review beside it instead:
+
+```sh
+python -m cledger.review --folder narratives/<run>/<UTC timestamp>-live --reviewer "<name>" \
+    --decision accepted|accepted_with_comments|rejected --notes "<text>"
+```
+
+1. **Verifies first.** It recomputes the SHA-256 of every output listed in that folder's `cledger-manifest.json`.
+   It refuses, and writes nothing, if any file is missing, altered or not a plain file in the folder (exit code 3),
+   or if the folder holds no narratives to review, such as a dry run (exit code 2).
+2. **Never overwrites.** It refuses if `review.json` already exists (exit code 2). A changed decision needs a new
+   Cledger output folder.
+3. **Writes `review.json`** in the folder: `reviewer`, `decision`, `notes`, `reviewed_at` (UTC), the SHA-256 of
+   `narratives.md` and of `cledger-manifest.json` as verified, and the list of outputs verified. `--notes` must not
+   be empty for `accepted_with_comments` or `rejected`.
+
+It makes no API call, starts no process and does not need the `anthropic` package. `review.json` is not listed in
+`cledger-manifest.json`, which is written before the review. The reviewer name is what was typed: it is not
+authenticated or signed, so the record is only as trustworthy as the place the folder is stored.
 
 ## Limits
 
@@ -57,7 +80,8 @@ Exit codes: 0 narratives written (or dry run done); 2 bad arguments, settings, A
 
 ## Tests
 
-Offline, with a fake client; the `anthropic` package is not needed:
+Offline, with a fake client; the `anthropic` package is not needed. `test_review.py` builds real output folders
+with that fake client and reviews them:
 
 ```sh
 python -m unittest discover -s cledger/tests -t .
