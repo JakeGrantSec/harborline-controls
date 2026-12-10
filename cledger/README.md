@@ -20,7 +20,7 @@ python -m cledger.narrate --run evidence/<UTC timestamp> --out narratives [--dry
 3. **Makes one API call.** One `messages.create` request to `https://api.anthropic.com`, with no tools, the
    model, `max_tokens` and effort from `config.yaml`, the system prompt from `prompt.md`, a client timeout and at
    most 2 retries. The request carries, for each control, its library entry (statement, test procedure, pass
-   criteria, design note, known gap) and its evaluated checks, population items, items left out, gaps and
+   criteria, design note, known gap, known exceptions) and its evaluated checks, population items, items left out, gaps and
    exceptions. No raw evidence file, file name or hash is sent. Every 12-digit AWS account number is replaced with
    `<account-id>` (the last group of a UUID, such as a KMS key ID, is not an account number and is kept).
 4. **Validates strictly.** The model must return JSON with exactly the seven control IDs, each with exactly
@@ -30,7 +30,10 @@ python -m cledger.narrate --run evidence/<UTC timestamp> --out narratives [--dry
 
 ## Outputs
 
-All in `<out>/<run folder name>/`. Earlier outputs there are removed first.
+Each invocation writes to its own new folder, `<out>/<run folder name>/<UTC timestamp>-<dry_run|live>/`, for
+example `narratives/20261120T120000Z/20261210T143005Z-live/`. The timestamp is when the invocation started.
+Cledger never deletes or overwrites earlier outputs: if that folder already exists (two invocations of the same
+mode in the same second), it refuses to write and exits with code 2. Nothing is ever written to the run folder.
 
 | File | Contents | Dry run |
 |---|---|---|
@@ -40,7 +43,7 @@ All in `<out>/<run folder name>/`. Earlier outputs there are removed first.
 | `narratives.md` | Per control: the result copied from the evaluator, the code flags, then the draft labelled "Agent-written draft — requires human review", with a blank "Reviewed by / Date" line | no |
 | `cledger-manifest.json` | Run folder, manifest and results.json SHA-256, prompt.md and config.yaml SHA-256, git commit, model requested and returned, request ID, token usage, timestamps, problems, and the SHA-256 of every other output file | yes |
 
-Exit codes: 0 narratives written (or dry run done); 2 bad arguments, settings or API key; 3 an input check failed;
+Exit codes: 0 narratives written (or dry run done); 2 bad arguments, settings, API key or output folder; 3 an input check failed;
 4 the model's output was invalid; 5 the API call failed.
 
 ## Limits

@@ -22,6 +22,7 @@ FAKE_KEY = "sk-ant-api03-FAKE-cledger-unit-test-key-0000000000"
 CODE = {"commit": "c" * 40, "uncommitted_changes_in_cledger_tester_or_controls": False}
 EVAL_CODE = {"commit": "e" * 40, "uncommitted_changes_in_tester_or_controls": False}
 LATER = datetime.datetime(2030, 1, 1, tzinfo=datetime.timezone.utc)
+LATER_STAMP = "20300101T000000Z"
 
 
 class FakeUsage:
@@ -86,7 +87,8 @@ class CledgerTestCase(unittest.TestCase):
         self.run_dir = self.tmp / "evidence" / "20261120T120000Z"
         self.run_dir.mkdir(parents=True)
         self.out = self.tmp / "narratives"
-        self.out_dir = self.out / self.run_dir.name
+        self.run_out = self.out / self.run_dir.name
+        self.out_dir = self.run_out / f"{LATER_STAMP}-live"
         self.sample = samples.SampleRun()
 
     def tearDown(self):
@@ -101,15 +103,17 @@ class CledgerTestCase(unittest.TestCase):
         self.results = json.loads((self.run_dir / "results.json").read_text())
         return self.results
 
-    def narrate(self, *extra, client=None, env=None, out=None):
+    def narrate(self, *extra, client=None, env=None, out=None, now=LATER):
         self.client = client or FakeClient(json.dumps(good_output(self.results)))
+        mode = "dry_run" if "--dry-run" in extra else "live"
+        self.out_dir = self.run_out / f"{now.strftime('%Y%m%dT%H%M%SZ')}-{mode}"
         stdout, stderr = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
             code = narrate.main(["--run", str(self.run_dir), "--out", str(out or self.out), *extra],
                                 repo_root=samples.REPO_ROOT,
                                 env={"ANTHROPIC_API_KEY": FAKE_KEY} if env is None else env,
                                 client_factory=self.client.factory, code_version_fn=lambda root: CODE,
-                                now=lambda: LATER)
+                                now=lambda: now)
         self.stdout, self.stderr = stdout.getvalue(), stderr.getvalue()
         return code
 
@@ -180,8 +184,8 @@ class RequestTest(CledgerTestCase):
         self.assertEqual([c["id"] for c in data["controls"]], list(narrate.CONTROL_IDS))
         for control in data["controls"]:
             self.assertEqual(set(control), {"id", "name", "library_entry", "checks", "exceptions"})
-            self.assertLessEqual(set(control["library_entry"]),
-                                 {"statement", "test_procedure", "pass_criteria", "design_note", "known_gaps"})
+            self.assertLessEqual(set(control["library_entry"]), {"statement", "test_procedure", "pass_criteria",
+                                                                 "design_note", "known_gaps", "known_exceptions"})
             for check in control["checks"]:
                 self.assertEqual(set(check), set(narrate.CHECK_FIELDS))
         manifest = json.loads((self.run_dir / "manifest.json").read_text())
@@ -189,6 +193,22 @@ class RequestTest(CledgerTestCase):
             self.assertNotIn(entry["path"], content)
             self.assertNotIn(entry["sha256"], content)
         self.assertNotIn("mappings", content)
+
+    def test_known_exceptions_are_sent_like_known_gaps(self):
+        self.prepare_run()
+        self.assertEqual(self.narrate(), 0, self.stderr)
+        content = self.client.calls[0]["messages"][0]["content"]
+        data = json.loads(content.split("<evaluated_run>\n", 1)[1].rsplit("\n</evaluated_run>", 1)[0])
+        entries = {c["id"]: c["library_entry"] for c in data["controls"]}
+        library = narrate.load_library(samples.REPO_ROOT).controls
+        for cid in narrate.CONTROL_IDS:
+            for field, sent in (("known_gap", "known_gaps"), ("known_exceptions", "known_exceptions")):
+                if library[cid].get(field):
+                    self.assertEqual(entries[cid][sent], narrate._text(library[cid][field]))
+                else:
+                    self.assertNotIn(sent, entries[cid])
+        self.assertEqual(len(entries["C-07"]["known_exceptions"]), len(library["C-07"]["known_exceptions"]))
+        self.assertIn("known_gaps", entries["C-03"])
 
 
 class InputCheckTest(CledgerTestCase):
@@ -270,11 +290,53 @@ class DryRunTest(CledgerTestCase):
         self.assertEqual([o["path"] for o in manifest["outputs"]], ["request.json"])
         self.assertIn("no API call", self.stdout)
 
-    def test_dry_run_after_a_live_run_leaves_no_stale_outputs(self):
+
+
+class OutputFolderTest(CledgerTestCase):
+    def snapshot(self):
+        return {p.relative_to(self.out).as_posix(): p.read_bytes() for p in self.out.rglob("*") if p.is_file()}
+
+    def test_each_invocation_writes_its_own_folder(self):
         self.prepare_run()
         self.assertEqual(self.narrate(), 0, self.stderr)
+        live = self.out_dir
         self.assertEqual(self.narrate("--dry-run"), 0, self.stderr)
-        self.assertEqual(self.output_names(), ["cledger-manifest.json", "request.json"])
+        later = LATER + datetime.timedelta(seconds=1)
+        self.assertEqual(self.narrate(now=later), 0, self.stderr)
+        self.assertEqual(sorted(p.name for p in self.run_out.iterdir()),
+                         [f"{LATER_STAMP}-dry_run", f"{LATER_STAMP}-live", "20300101T000001Z-live"])
+        self.assertEqual(len(list(live.iterdir())), 5)  # the first live run's outputs are all still there
+        manifest = json.loads((self.out_dir / "cledger-manifest.json").read_text())
+        self.assertEqual(manifest["mode"], "live")
+        self.assertEqual(manifest["output_folder"], str(self.out_dir))
+
+    def test_an_existing_folder_is_refused_and_left_unchanged(self):
+        self.prepare_run()
+        self.assertEqual(self.narrate(), 0, self.stderr)
+        before = self.snapshot()
+        self.assertEqual(self.narrate(), 2)  # same timestamp and mode
+        self.assertIn("already exists", self.stderr)
+        self.assertEqual(self.client.calls, [])
+        self.assertEqual(self.snapshot(), before)
+
+    def test_an_existing_empty_folder_is_refused(self):
+        self.prepare_run()
+        (self.run_out / f"{LATER_STAMP}-dry_run").mkdir(parents=True)
+        self.assertEqual(self.narrate("--dry-run"), 2)
+        self.assertEqual(list(self.out_dir.iterdir()), [])
+
+    def test_folder_created_after_the_early_check_is_still_refused(self):
+        self.prepare_run()
+        real = narrate.check_inputs
+
+        def check_then_race(*args, **kwargs):
+            result = real(*args, **kwargs)
+            self.out_dir.mkdir(parents=True)  # another invocation got there first
+            return result
+        with mock.patch.object(narrate, "check_inputs", check_then_race):
+            self.assertEqual(self.narrate(), 2)
+        self.assertEqual(list(self.out_dir.iterdir()), [])
+        self.assertEqual(self.client.calls, [])
 
 
 class OutputTest(CledgerTestCase):

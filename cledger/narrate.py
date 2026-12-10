@@ -18,11 +18,13 @@ decides or restates a result on its own:
    never repaired.
 
 Writes request.json, response.json, narratives.json, narratives.md and
-cledger-manifest.json into <out>/<run folder name>/. --dry-run writes only
-request.json and the manifest and calls no API.
+cledger-manifest.json into a new folder for each invocation,
+<out>/<run folder name>/<UTC timestamp>-<dry_run|live>/. It never deletes or
+overwrites earlier outputs, and refuses to write if that folder already exists.
+--dry-run writes only request.json and the manifest and calls no API.
 
-Exit codes: 0 narratives written (or dry run done); 2 bad arguments, settings or
-API key; 3 an input check failed; 4 the model's output was invalid; 5 the API
+Exit codes: 0 narratives written (or dry run done); 2 bad arguments, settings,
+API key or output folder; 3 an input check failed; 4 the model's output was invalid; 5 the API
 call failed.
 """
 
@@ -55,7 +57,7 @@ EFFORTS = ("low", "medium", "high", "xhigh", "max")
 
 REQUEST, RESPONSE, NARRATIVES_JSON, NARRATIVES_MD, MANIFEST = (
     "request.json", "response.json", "narratives.json", "narratives.md", "cledger-manifest.json")
-OUTPUT_FILES = (REQUEST, RESPONSE, NARRATIVES_JSON, NARRATIVES_MD, MANIFEST)
+MODES = {True: "dry_run", False: "live"}  # keyed by --dry-run
 
 # Any run of exactly 12 digits, except the last group of a UUID (such as a KMS
 # key ID), which is not an account number.
@@ -67,7 +69,7 @@ DRAFT_LABEL = "Agent-written draft — requires human review"
 # Library entry fields sent to the model, and the names they are sent under.
 LIBRARY_FIELDS = (("statement", "statement"), ("test_procedure", "test_procedure"),
                   ("pass_criteria", "pass_criteria"), ("design_note", "design_note"),
-                  ("known_gap", "known_gaps"))
+                  ("known_gap", "known_gaps"), ("known_exceptions", "known_exceptions"))
 # Evaluated check fields sent to the model. Evidence file paths and hashes are not sent.
 CHECK_FIELDS = ("id", "criterion", "result", "reason", "population", "excluded", "gaps")
 
@@ -160,15 +162,21 @@ def _is_within(path, folder):
     return path == folder or folder in path.parents
 
 
-def output_folder(run_dir, out_root):
-    """<out>/<run folder name>, refusing anything inside the run folder."""
+def output_folder(run_dir, out_root, started_at, mode):
+    """<out>/<run folder name>/<UTC timestamp>-<mode>, a folder that must not exist yet,
+    refusing anything inside the run folder."""
     run_resolved = Path(run_dir).resolve()
-    out_dir = Path(out_root) / Path(run_dir).resolve().name
-    for candidate in (Path(out_root), out_dir):
+    run_out = Path(out_root) / run_resolved.name
+    stamp = started_at.astimezone(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    out_dir = run_out / f"{stamp}-{mode}"
+    for candidate in (Path(out_root), run_out, out_dir):
         if _is_within(candidate.resolve(), run_resolved):
             raise CledgerError(
                 f"--out must be outside the run folder: {candidate} is inside {run_dir}. The integrity check "
                 "rejects any unlisted file in the run folder.", 2)
+    if out_dir.exists() or out_dir.is_symlink():
+        raise CledgerError(f"the output folder already exists: {out_dir}. Cledger never overwrites earlier "
+                           "outputs; wait a second and run it again.", 2)
     return out_dir
 
 
@@ -453,13 +461,15 @@ class Writer:
         self.written = []
 
     def prepare(self):
-        if self.folder.is_symlink():
-            raise CledgerError(f"the output folder is a symbolic link: {self.folder}", 2)
-        self.folder.mkdir(parents=True, exist_ok=True)
-        for name in OUTPUT_FILES:  # Remove outputs of an earlier invocation so none is left stale.
-            path = self.folder / name
-            if path.is_symlink() or path.exists():
-                path.unlink()
+        """Create the folder. It must be new: earlier outputs are never deleted or overwritten."""
+        if self.folder.parent.is_symlink():
+            raise CledgerError(f"the output folder is a symbolic link: {self.folder.parent}", 2)
+        self.folder.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            self.folder.mkdir()
+        except FileExistsError:
+            raise CledgerError(f"the output folder already exists: {self.folder}. Cledger never overwrites "
+                               "earlier outputs; wait a second and run it again.", 2) from None
 
     def text(self, name, text):
         if self.secret and self.secret in text:
@@ -507,7 +517,8 @@ def run(args, *, repo_root, env, client_factory, code_version_fn, now):
     settings = load_settings(repo_root)
     model = args.model or settings["config"]["model"]
     run_dir = Path(args.run)
-    out_dir = output_folder(run_dir, args.out)
+    mode = MODES[args.dry_run]
+    out_dir = output_folder(run_dir, args.out, started_at, mode)
 
     api_key = None
     if not args.dry_run:
@@ -531,7 +542,8 @@ def run(args, *, repo_root, env, client_factory, code_version_fn, now):
                 "manifest_sha256": verified.manifest_sha256, "results_json_sha256": results_sha}
     manifest = {
         "tool": "cledger.narrate",
-        "mode": "dry_run" if args.dry_run else "live",
+        "mode": mode,
+        "output_folder": str(out_dir),
         "outcome": None,
         "run": run_info,
         "control_library": {"version": library.version, "controls_yaml_sha256": library.controls_sha256,
