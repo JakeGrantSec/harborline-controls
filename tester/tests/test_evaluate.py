@@ -253,6 +253,165 @@ class NotTestedTest(EvaluatorTestCase):
         self.assertResult("C-02.2", "not_tested")
 
 
+class NothingToExamineTest(EvaluatorTestCase):
+    """An item with nothing inside it to examine is excluded with the reason, never counted as tested."""
+
+    def assertExcludedNotTested(self, check, item):
+        self.assertNotIn(item, [p["item"] for p in check["population"]])
+        reasons = [e["reason"] for e in check["excluded"] if e["item"] == item]
+        self.assertEqual(len(reasons), 1, json.dumps(check, indent=1))
+        self.assertTrue(reasons[0].startswith("nothing to examine: "), reasons[0])
+        return reasons[0]
+
+    def test_lambda_function_without_environment_variables_is_excluded(self):
+        for n, env in enumerate(({}, None)):
+            with self.subTest(env=env):
+                self.run_dir = Path(self._tmp.name) / f"run{n}"
+                self.run_dir.mkdir()
+                self.sample = samples.SampleRun()
+                self.sample.functions.append({"FunctionName": "harborline-example-no-env", "tags": dict(samples.SCOPE),
+                                              "env": env})
+                self.evaluate()
+                check = self.assertResult("C-04.2", "pass")
+                reason = self.assertExcludedNotTested(check, "Lambda function harborline-example-no-env (1 version)")
+                self.assertIn("no environment variables", reason)
+                self.assertEqual([p["item"] for p in check["population"]],
+                                 ["Lambda function harborline-example-summarizer (1 version)"])
+
+    def test_only_function_without_variables_leaves_an_empty_population_that_passes(self):
+        self.sample.functions[0]["env"] = {}
+        self.evaluate()
+        check = self.assertResult("C-04.2", "pass")
+        self.assertEqual(check["population"], [])
+        self.assertIn("No in-scope Lambda function has an environment variable", check["reason"])
+        self.assertExcludedNotTested(check, "Lambda function harborline-example-summarizer (1 version)")
+
+    def test_no_in_scope_function_at_all_is_still_not_tested(self):
+        self.sample.functions[0]["tags"] = {}
+        self.evaluate()
+        self.assertResult("C-04.2", "not_tested")
+
+    def test_out_of_scope_function_without_variables_keeps_its_scope_reason(self):
+        self.sample.functions.append({"FunctionName": "example-other", "tags": {}, "env": {}})
+        self.evaluate()
+        excluded = {e["item"]: e["reason"] for e in self.assertResult("C-04.2", "pass")["excluded"]}
+        self.assertEqual(excluded["Lambda function example-other (1 version)"], "not tagged scope=harborline")
+
+    def test_policy_without_allow_statement_is_excluded_from_wildcard_check(self):
+        deny_only = {"Version": "2012-10-17", "Statement": [{"Effect": "Deny", "Action": "*", "Resource": "*"}]}
+        self.sample.inline_policies[("group", "example-group")] = {"example-deny-only": deny_only}
+        self.sample.customer_policies["harborline-example-deny-only"] = deny_only
+        self.evaluate()
+        check = self.assertResult("C-06.1", "pass")
+        self.assertExcludedNotTested(check, "inline policy example-deny-only on group example-group")
+        self.assertExcludedNotTested(check, "policy harborline-example-deny-only")
+
+    def test_tester_policy_that_allows_nothing_is_excluded(self):
+        self.sample.tester_inline = {"example-deny-only": {"Version": "2012-10-17", "Statement": [
+            {"Effect": "Deny", "Action": "s3:GetObject", "Resource": "*"}]}}
+        self.evaluate()
+        check = self.assertResult("C-06.6", "pass")
+        self.assertExcludedNotTested(check, "inline policy example-deny-only")
+        self.assertIn("attached policy harborline-example-tester-read", [p["item"] for p in check["population"]])
+
+    def test_tester_role_whose_policies_allow_nothing_passes_with_an_empty_population(self):
+        self.sample.tester_policy["Statement"] = self.sample.tester_policy["Statement"][1:]  # deny only
+        self.evaluate()
+        check = self.assertResult("C-06.6", "pass")
+        self.assertEqual(check["population"], [])
+        self.assertExcludedNotTested(check, "attached policy harborline-example-tester-read")
+        self.assertResult("C-06.7", "pass")
+
+    def test_boundary_that_allows_nothing_is_excluded_but_still_caps_the_role(self):
+        self.sample.tester_inline = {"example-extra": {"Version": "2012-10-17", "Statement": [
+            {"Effect": "Allow", "Action": "s3:PutObject", "Resource": "*"}]}}
+        self.sample.tester_boundary = {"Version": "2012-10-17", "Statement": []}
+        self.evaluate()
+        check = self.assertResult("C-06.6", "pass")
+        self.assertExcludedNotTested(check, "permissions boundary harborline-example-boundary")
+        results = {p["item"]: p["detail"] for p in check["population"]}
+        self.assertIn("boundary removes them", results["inline policy example-extra"])
+
+
+class AuditLogEncryptionTest(EvaluatorTestCase):
+    def test_sse_s3_and_kms_pass(self):
+        for n, algorithm in enumerate(("AES256", "aws:kms", "aws:kms:dsse")):
+            with self.subTest(algorithm=algorithm):
+                self.run_dir = Path(self._tmp.name) / f"run{n}"
+                self.run_dir.mkdir()
+                self.sample = samples.SampleRun()
+                self.sample.buckets[samples.LOG_BUCKET]["encryption"] = algorithm
+                self.evaluate()
+                check = self.assertResult("C-03.7", "pass")
+                self.assertEqual([p["item"] for p in check["population"]],
+                                 [f"bucket {samples.LOG_BUCKET} (log bucket of trail harborline-example-trail "
+                                  f"({samples.TRAIL_ARN}))"])
+
+    def test_no_default_encryption_fails(self):
+        self.sample.buckets[samples.LOG_BUCKET]["encryption"] = None
+        self.evaluate()
+        self.assertResult("C-03.7", "fail")
+        self.assertEqual(self.control("C-03")["result"], "fail")
+
+    def test_unknown_algorithm_fails(self):
+        self.sample.buckets[samples.LOG_BUCKET]["encryption"] = "example:unknown"
+        self.evaluate()
+        self.assertIn("not SSE-S3 or KMS", self.assertResult("C-03.7", "fail")["reason"])
+
+    def test_run_without_encryption_output_is_not_tested(self):
+        # Runs collected before library 1.3 have no GetBucketEncryption output under C-03.
+        real = samples.SampleRun.aws
+
+        def skip_log_encryption(sample, control, service, operation, name, data, **kwargs):
+            if control == "C-03" and operation == "GetBucketEncryption":
+                return None
+            return real(sample, control, service, operation, name, data, **kwargs)
+
+        with mock.patch.object(samples.SampleRun, "aws", skip_log_encryption):
+            self.evaluate()
+        self.assertIn("no GetBucketEncryption output", self.assertResult("C-03.7", "not_tested")["reason"])
+        self.assertEqual(self.control("C-03")["result"], "not_tested")
+
+
+class LibraryTest(unittest.TestCase):
+    def setUp(self):
+        self.library = samples.SampleRun().library
+
+    def test_version_and_dated_amendments(self):
+        self.assertEqual(self.library.version, "1.3")
+        import yaml
+        data = yaml.safe_load((samples.REPO_ROOT / "controls" / "controls.yaml").read_text())
+        amended_on = data["library"]["amended_on"]
+        dated = [a for a in data["library"]["amendments"] if str(a).startswith(f"{amended_on}: ")]
+        self.assertGreaterEqual(len(dated), 6)
+        self.assertTrue(any("Version 1.3" in a for a in dated))
+
+    def test_pass_criteria_do_not_depend_on_a_count_of_checks(self):
+        for cid, control in self.library.controls.items():
+            with self.subTest(control=cid):
+                self.assertNotRegex(control["pass_criteria"].lower(),
+                                    r"\ball (two|three|four|five|six|seven|eight|\d+) checks\b")
+
+    def test_known_gaps_are_lists_and_cover_the_untested_claims(self):
+        controls = self.library.controls
+        for cid, control in controls.items():
+            if "known_gap" in control:
+                with self.subTest(control=cid):
+                    self.assertIsInstance(control["known_gap"], list)
+        self.assertTrue(any("DynamoDB" in g and "TLS" in g for g in controls["C-02"]["known_gap"]))
+        self.assertTrue(any("DynamoDB" in g and "data-event" in g.lower() for g in controls["C-03"]["known_gap"]))
+        self.assertTrue(any("Block Public Access" in g for g in controls["C-03"]["known_gap"]))
+        self.assertTrue(any("Identity Center" in g for g in controls["C-05"]["known_gap"]))
+        self.assertTrue(any(step.startswith("Manual:") and "Identity Center" in step
+                            for step in controls["C-05"]["test_procedure"]))
+
+    def test_narrowed_statements(self):
+        controls = self.library.controls
+        self.assertNotIn("data stores", controls["C-02"]["statement"])
+        self.assertNotIn("access-restricted", controls["C-03"]["statement"])
+        self.assertIn("in-scope S3 bucket", controls["C-03"]["statement"])
+
+
 class ThresholdTest(EvaluatorTestCase):
     def test_secret_age_is_measured_from_collection_time(self):
         self.sample.secrets = [{"Name": "harborline/example-89", "created_days_ago": 89}]

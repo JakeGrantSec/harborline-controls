@@ -159,6 +159,7 @@ def collect_c03(run):
     for name in sorted(log_buckets):
         s3 = run.aws.client("s3", inventory.get(name, (None,))[0])
         run.call(c, s3, "get_public_access_block", name, Bucket=name)
+        run.call(c, s3, "get_bucket_encryption", name, Bucket=name)
         run.call(c, s3, "get_bucket_lifecycle_configuration", name, Bucket=name)
 
 
