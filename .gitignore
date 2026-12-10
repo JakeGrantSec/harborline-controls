@@ -50,6 +50,9 @@ terraform.rc
 /evidence/
 /tester/evidence/
 
+# Cledger output (cledger/). request.json holds evaluated results derived from evidence.
+/narratives/
+
 # Python
 __pycache__/
 *.py[cod]
