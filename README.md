@@ -63,6 +63,7 @@ Full definitions, test procedures, pass criteria and framework mappings are in
 | [infra/](infra/) | Terraform for the sandbox: loan document bucket, loan records table, audit trail, AI summarizer, customer API. |
 | [controls/](controls/) | The approved control library and approved lists, the source of truth for all testing. |
 | [tester/](tester/) | The evidence collector, the evaluator and their offline unit tests. See [tester/README.md](tester/README.md). |
+| [cledger/](cledger/) | Cledger, which drafts evidence narratives for an evaluated run, with its prompt, settings and offline tests. See [cledger/README.md](cledger/README.md). |
 | [CLAUDE.md](CLAUDE.md) | The rules the AI coding agent must follow in this repository. |
 
 ## Status
@@ -76,10 +77,11 @@ Full definitions, test procedures, pass criteria and framework mappings are in
 - The approved control library (C-01 to C-07) and approved lists.
 - The evidence collector, with offline unit tests. It has not yet been run against AWS or GitHub.
 - The evaluator, with offline unit tests that show each control's seeded failure is caught. It has not yet been run against real evidence.
+- Cledger, an AI agent that drafts evidence narratives from the evaluator's results and flags gaps in code. It
+  does not decide results. It has only been tested offline with a fake API client.
 
 **Planned**
 
-- An AI agent that writes evidence narratives from the evaluator's results.
 - Planted failures: deliberately applying each control's `seeded_failure` in the sandbox to show the
   tests catch it in a live environment.
 - A write-up on AI governance: what worked, what didn't, and what the controls do and don't cover.
@@ -106,6 +108,12 @@ These are recorded in `controls/controls.yaml` and in earlier pull requests.
 - The collector and evaluator have only been tested offline with stubbed or fake data. Real response shapes,
   IAM permissions and pagination haven't been exercised against AWS or GitHub.
 - The collector covers regional services only in its configured region.
+
+**Cledger limitations**
+
+- Cledger sends evaluated results (resource names, policy details, commit and pull request details, with
+  account numbers redacted) to the Claude API, outside AWS. Its output is not deterministic and must be reviewed
+  by a person.
 
 **Infrastructure limitations**
 

@@ -1,0 +1,4 @@
+# Runtime dependency of Cledger's live mode, pinned to the current release.
+# Dry runs and the unit tests do not import it (they also need PyYAML, from
+# tester/requirements.txt). Its own dependencies are resolved by pip at install time.
+anthropic==2.19.0
